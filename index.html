@@ -3,48 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NEXAR V10.4 - Terminal de Ejecución</title>
+    <title>NEXAR V10.4</title>
     <style>
-        body { background-color: #000; color: #39FF14; font-family: 'Courier New', Courier, monospace; display: flex; flex-direction: column; align-items: center; padding: 20px; }
-        .container { border: 2px solid #39FF14; padding: 20px; border-radius: 10px; width: 100%; max-width: 500px; box-shadow: 0 0 15px #39FF14; }
-        h1 { text-align: center; font-size: 24px; text-shadow: 0 0 5px #39FF14; }
-        input, button { width: 100%; margin: 10px 0; padding: 10px; background: #000; border: 1px solid #39FF14; color: #39FF14; border-radius: 5px; }
-        button:hover { background: #39FF14; color: #000; cursor: pointer; }
-        #output { margin-top: 20px; white-space: pre-wrap; border-top: 1px solid #39FF14; padding-top: 10px; }
-        .status { font-size: 12px; color: #888; text-align: center; }
+        body { background-color: #000; color: #39FF14; font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .container { border: 2px solid #39FF14; padding: 20px; border-radius: 10px; width: 100%; max-width: 450px; box-shadow: 0 0 20px #39FF14; }
+        h1 { text-align: center; color: #39FF14; text-shadow: 0 0 10px #39FF14; margin-bottom: 5px; }
+        input, button { width: 100%; margin: 10px 0; padding: 12px; background: #111; border: 1px solid #39FF14; color: #39FF14; border-radius: 5px; font-weight: bold; }
+        #result { margin-top: 20px; padding: 10px; border-top: 1px solid #333; white-space: pre-wrap; font-size: 14px; color: #fff; }
+        .loading { color: #39FF14; animation: blink 1s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>NEXAR V10.4</h1>
-        <p class="status">PROTOCOLO MAESTRO ACTIVADO</p>
-        
-        <input type="password" id="apiKey" placeholder="Introduce tu Gemini API Key">
-        <input type="file" id="imageInput" accept="image/*">
-        <button onclick="analizarGráfico()">ANALIZAR GATILLO 4:00</button>
-        
-        <div id="output">Esperando captura de Binance...</div>
+        <input type="password" id="key" placeholder="Pega tu Gemini API Key">
+        <input type="file" id="foto" accept="image/*">
+        <button onclick="ejecutarNexar()">ANALIZAR GATILLO 4:00</button>
+        <div id="result">SISTEMA LISTO...</div>
     </div>
 
     <script>
-        // Guardar API Key localmente
-        document.getElementById('apiKey').value = localStorage.getItem('nexar_key') || '';
-        
-        async function analizarGráfico() {
-            const key = document.getElementById('apiKey').value;
-            const file = document.getElementById('imageInput').files[0];
-            const output = document.getElementById('output');
-            
-            if (!key || !file) { alert("Falta API Key o Imagen"); return; }
-            localStorage.setItem('nexar_key', key);
-            output.innerText = "PROCESANDO VISIÓN ARTIFICIAL...";
+        // Cargar key guardada
+        document.getElementById('key').value = localStorage.getItem('nexar_key') || '';
 
-            // Aquí iría la llamada directa a la API de Google Gemini 1.5 Flash
-            // Usando el Protocolo V10.4 como System Instruction
-            output.innerText = "CONECTANDO CON GEMINI FLASH...\n[Simulación: Si el cuerpo es < 70% responderá RECHAZADO]";
+        async function ejecutarNexar() {
+            const key = document.getElementById('key').value;
+            const fileInput = document.getElementById('foto');
+            const res = document.getElementById('result');
             
-            // NOTA: Para que esto funcione 100% solo necesitas pegar este código en un hoster
-            // o usarlo localmente con una llamada fetch a la API de Google.
+            if (!key || !fileInput.files[0]) { alert("Error: Falta Llave o Imagen"); return; }
+            localStorage.setItem('nexar_key', key);
+            
+            res.innerHTML = "<span class='loading'>CONECTANDO CON GOOGLE AI...</span>";
+            
+            const reader = new FileReader();
+            reader.readAsDataURL(fileInput.files[0]);
+            reader.onloadend = async () => {
+                const base64Data = reader.result.split(',')[1];
+                const prompt = "Actúa como NEXAR V10.4. Analiza la imagen. Si la vela de 5m tiene cuerpo < 70%, BLOQUEO. Si cumple, dame: Dirección, Entrada, TP, SL, Apalancamiento 4x-10x e Invalidación. Responde solo en ESPAÑOL.";
+
+                try {
+                    // Usamos el modelo 1.5-flash que es el más estable para esto
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/png", data: base64Data } }] }]
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.error) {
+                        res.innerHTML = "<span style='color:red'>ERROR DE GOOGLE: " + data.error.message + "</span>";
+                    } else {
+                        res.innerText = data.candidates[0].content.parts[0].text;
+                    }
+                } catch (e) {
+                    res.innerHTML = "<span style='color:red'>ERROR TÉCNICO: " + e.message + "</span>";
+                }
+            };
         }
     </script>
 </body>
